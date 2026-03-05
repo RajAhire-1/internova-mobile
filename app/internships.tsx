@@ -1,110 +1,59 @@
-import { View, Text, FlatList, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
-import { useState } from 'react';
-
-const INTERNSHIPS = [
-  {
-    id: '1',
-    title: 'Frontend Developer Intern',
-    company: 'TechCorp India',
-    location: 'Remote',
-    stipend: '₹15,000',
-    duration: '3 months',
-    skills: ['React', 'TypeScript', 'Tailwind CSS'],
-  },
-  {
-    id: '2',
-    title: 'UI/UX Design Intern',
-    company: 'DesignHub',
-    location: 'Pune, Maharashtra',
-    stipend: '₹12,000',
-    duration: '6 months',
-    skills: ['Figma', 'Adobe XD', 'User Research'],
-  },
-  {
-    id: '3',
-    title: 'Backend Developer Intern',
-    company: 'DataSystems Ltd',
-    location: 'Bangalore, Karnataka',
-    stipend: '₹18,000',
-    duration: '4 months',
-    skills: ['Node.js', 'MongoDB', 'REST APIs'],
-  },
-  {
-    id: '4',
-    title: 'Marketing Intern',
-    company: 'GrowthLabs',
-    location: 'Mumbai, Maharashtra',
-    stipend: '₹10,000',
-    duration: '2 months',
-    skills: ['Social Media', 'Content Writing', 'SEO'],
-  },
-  {
-    id: '5',
-    title: 'Data Analyst Intern',
-    company: 'Insights Pro',
-    location: 'Remote',
-    stipend: '₹14,000',
-    duration: '5 months',
-    skills: ['Python', 'Excel', 'SQL'],
-  },
-];
+import { View, Text, FlatList, StyleSheet, TouchableOpacity, TextInput, Alert, ActivityIndicator } from 'react-native';
+import { useState, useEffect } from 'react';
+import { useRouter } from 'expo-router';
+import { useAuth } from '../contexts/AuthContext';
+import { internshipService } from '../services/authService';
+import InternshipCard from '../components/InternshipCard';
 
 export default function InternshipsScreen() {
+  const router = useRouter();
+  const { user, logout } = useAuth();
+  const [internships, setInternships] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [focusedField, setFocusedField] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  const filteredInternships = INTERNSHIPS.filter(
-    (internship) =>
-      internship.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      internship.company.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      internship.skills.some((skill) => skill.toLowerCase().includes(searchQuery.toLowerCase()))
+  useEffect(() => {
+    loadInternships();
+  }, []);
+
+  const loadInternships = async () => {
+    try {
+      const response = await internshipService.getInternships();
+      setInternships(response.data || []);
+    } catch (error: any) {
+      Alert.alert('Error', error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    Alert.alert(
+      'Logout',
+      'Are you sure you want to logout?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Logout', onPress: async () => await logout(), style: 'destructive' }
+      ]
+    );
+  };
+
+  const filteredInternships = internships.filter(
+    (internship: any) =>
+      internship.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      internship.company?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      internship.skills?.some((skill: string) => skill.toLowerCase().includes(searchQuery.toLowerCase()))
   );
 
-  const renderInternship = ({ item }: any) => (
-    <TouchableOpacity style={styles.card} activeOpacity={0.8}>
-      <View style={styles.cardHeader}>
-        <View style={styles.companyIcon}>
-          <Text style={styles.companyIconText}>{item.company.charAt(0)}</Text>
-        </View>
-        <View style={styles.cardHeaderText}>
-          <View style={styles.companyRow}>
-            <Text style={styles.company}>{item.company}</Text>
-            <Text style={styles.verifiedIcon}>✓</Text>
-          </View>
-          <Text style={styles.title}>{item.title}</Text>
-        </View>
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#1E3A8A" />
+        <Text style={styles.loadingText}>Loading internships...</Text>
       </View>
-
-      <View style={styles.stipendContainer}>
-        <Text style={styles.stipend}>{item.stipend}</Text>
-        <Text style={styles.stipendPeriod}>/month</Text>
-      </View>
-
-      <View style={styles.infoRow}>
-        <View style={styles.infoItem}>
-          <Text style={styles.infoIcon}>📍</Text>
-          <Text style={styles.infoText}>{item.location}</Text>
-        </View>
-        <View style={styles.infoItem}>
-          <Text style={styles.infoIcon}>⏱️</Text>
-          <Text style={styles.infoText}>{item.duration}</Text>
-        </View>
-      </View>
-
-      <View style={styles.skillsContainer}>
-        {item.skills.slice(0, 3).map((skill: string, index: number) => (
-          <View key={index} style={styles.skillBadge}>
-            <Text style={styles.skillText}>{skill}</Text>
-          </View>
-        ))}
-        {item.skills.length > 3 && (
-          <View style={styles.skillBadge}>
-            <Text style={styles.skillText}>+{item.skills.length - 3}</Text>
-          </View>
-        )}
-      </View>
-    </TouchableOpacity>
-  );
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -112,11 +61,29 @@ export default function InternshipsScreen() {
         <View style={styles.headerTop}>
           <View>
             <Text style={styles.headerTitle}>Internships</Text>
-            <Text style={styles.headerSubtitle}>{filteredInternships.length} opportunities</Text>
+            <Text style={styles.headerSubtitle}>
+              {filteredInternships.length} opportunities
+            </Text>
           </View>
-          <TouchableOpacity style={styles.addButton} activeOpacity={0.8}>
-            <Text style={styles.addButtonText}>+</Text>
-          </TouchableOpacity>
+          <View style={styles.headerButtons}>
+            <TouchableOpacity 
+              style={styles.applicationsButton} 
+              onPress={() => router.push('/myApplications')} 
+              activeOpacity={0.8}
+            >
+              <Text style={styles.applicationsIcon}>📋</Text>
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={styles.profileButton} 
+              onPress={() => router.push('/profile')} 
+              activeOpacity={0.8}
+            >
+              <Text style={styles.profileIcon}>👤</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.logoutButton} onPress={handleLogout} activeOpacity={0.8}>
+              <Text style={styles.logoutButtonText}>Logout</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         <View style={styles.searchContainer}>
@@ -138,10 +105,20 @@ export default function InternshipsScreen() {
 
       <FlatList
         data={filteredInternships}
-        renderItem={renderInternship}
-        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => (
+          <InternshipCard
+            internship={item}
+            onPress={() => router.push(`/internshipDetail?id=${item._id}`)}
+          />
+        )}
+        keyExtractor={(item: any) => item._id}
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
+        ListEmptyComponent={
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptyText}>No internships found</Text>
+          </View>
+        }
       />
     </View>
   );
@@ -151,6 +128,17 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F9FAFB',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F9FAFB',
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: '#6B7280',
   },
   header: {
     backgroundColor: '#fff',
@@ -166,6 +154,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 24,
   },
+  headerButtons: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  applicationsButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FEF3C7',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  applicationsIcon: {
+    fontSize: 20,
+  },
+  profileButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#DBEAFE',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  profileIcon: {
+    fontSize: 20,
+  },
   headerTitle: {
     fontSize: 24,
     fontWeight: 'bold',
@@ -176,17 +190,15 @@ const styles = StyleSheet.create({
     color: '#6B7280',
     marginTop: 4,
   },
-  addButton: {
-    width: 48,
-    height: 48,
-    backgroundColor: '#1E3A8A',
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
+  logoutButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: '#FEE2E2',
   },
-  addButtonText: {
-    color: '#fff',
-    fontSize: 24,
+  logoutButtonText: {
+    color: '#DC2626',
+    fontSize: 14,
     fontWeight: '600',
   },
   searchContainer: {
@@ -215,109 +227,12 @@ const styles = StyleSheet.create({
     padding: 24,
     paddingBottom: 40,
   },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 20,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  cardHeader: {
-    flexDirection: 'row',
+  emptyContainer: {
     alignItems: 'center',
-    marginBottom: 16,
+    marginTop: 60,
   },
-  companyIcon: {
-    width: 48,
-    height: 48,
-    backgroundColor: '#1E3A8A',
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  companyIconText: {
-    color: '#fff',
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
-  cardHeaderText: {
-    flex: 1,
-  },
-  companyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 4,
-  },
-  company: {
+  emptyText: {
     fontSize: 16,
-    fontWeight: '600',
-    color: '#111827',
-  },
-  verifiedIcon: {
-    fontSize: 14,
-    color: '#10B981',
-  },
-  title: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
-  stipendContainer: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    backgroundColor: '#F0FDF4',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 8,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#D1FAE5',
-  },
-  stipend: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#10B981',
-  },
-  stipendPeriod: {
-    fontSize: 14,
-    color: '#6B7280',
-    marginLeft: 4,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    gap: 16,
-    marginBottom: 16,
-  },
-  infoItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  infoIcon: {
-    fontSize: 16,
-  },
-  infoText: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
-  skillsContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  skillBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    backgroundColor: '#F9FAFB',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  skillText: {
-    fontSize: 12,
-    fontWeight: '500',
     color: '#6B7280',
   },
 });

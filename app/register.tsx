@@ -1,18 +1,57 @@
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { useAuth } from '../contexts/AuthContext';
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const { register } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<'student' | 'company'>('student');
   const [focusedField, setFocusedField] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  
+  // Company-specific fields
+  const [companyName, setCompanyName] = useState('');
+  const [companyDescription, setCompanyDescription] = useState('');
+  const [socialLinks, setSocialLinks] = useState({
+    website: '',
+    linkedin: '',
+    twitter: '',
+    instagram: ''
+  });
+  const [showSocialLinks, setShowSocialLinks] = useState(false);
 
-  const handleRegister = () => {
-    if (name && email && password) {
-      router.push('/internships');
+  const handleRegister = async () => {
+    if (!name || !email || !password) {
+      Alert.alert('Error', 'Please fill all required fields');
+      return;
+    }
+
+    // Company validation
+    if (role === 'company' && !companyName) {
+      Alert.alert('Error', 'Company name is required');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const registrationData: any = { name, email, password, role };
+      
+      if (role === 'company') {
+        registrationData.companyName = companyName;
+        registrationData.companyDescription = companyDescription;
+        registrationData.socialLinks = socialLinks;
+      }
+      
+      await register(registrationData);
+      // Navigation handled by AuthContext
+    } catch (error: any) {
+      Alert.alert('Registration Failed', error.message);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -26,7 +65,7 @@ export default function RegisterScreen() {
         </View>
 
         <Text style={styles.title}>Create account</Text>
-        <Text style={styles.subtitle}>Join RuralIntern today</Text>
+        <Text style={styles.subtitle}>Join Internova today</Text>
 
         <View style={styles.form}>
           <View style={styles.inputGroup}>
@@ -38,6 +77,7 @@ export default function RegisterScreen() {
               onBlur={() => setFocusedField(null)}
               placeholder="John Doe"
               placeholderTextColor="#9CA3AF"
+              editable={!loading}
               style={[
                 styles.input,
                 focusedField === 'name' && styles.inputFocused
@@ -56,6 +96,7 @@ export default function RegisterScreen() {
               placeholderTextColor="#9CA3AF"
               autoCapitalize="none"
               keyboardType="email-address"
+              editable={!loading}
               style={[
                 styles.input,
                 focusedField === 'email' && styles.inputFocused
@@ -73,6 +114,7 @@ export default function RegisterScreen() {
               placeholder="••••••••"
               placeholderTextColor="#9CA3AF"
               secureTextEntry
+              editable={!loading}
               style={[
                 styles.input,
                 focusedField === 'password' && styles.inputFocused
@@ -89,6 +131,7 @@ export default function RegisterScreen() {
                   role === 'student' && styles.roleButtonActive
                 ]}
                 onPress={() => setRole('student')}
+                disabled={loading}
                 activeOpacity={0.8}
               >
                 <Text style={styles.roleEmoji}>🎓</Text>
@@ -104,6 +147,7 @@ export default function RegisterScreen() {
                   role === 'company' && styles.roleButtonActive
                 ]}
                 onPress={() => setRole('company')}
+                disabled={loading}
                 activeOpacity={0.8}
               >
                 <Text style={styles.roleEmoji}>🏢</Text>
@@ -115,18 +159,155 @@ export default function RegisterScreen() {
             </View>
           </View>
 
+          {/* Company-specific fields */}
+          {role === 'company' && (
+            <>
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>Company Name *</Text>
+                <TextInput
+                  value={companyName}
+                  onChangeText={setCompanyName}
+                  onFocus={() => setFocusedField('companyName')}
+                  onBlur={() => setFocusedField(null)}
+                  placeholder="Acme Corp"
+                  placeholderTextColor="#9CA3AF"
+                  editable={!loading}
+                  style={[
+                    styles.input,
+                    focusedField === 'companyName' && styles.inputFocused
+                  ]}
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>Company Description</Text>
+                <TextInput
+                  value={companyDescription}
+                  onChangeText={setCompanyDescription}
+                  onFocus={() => setFocusedField('companyDescription')}
+                  onBlur={() => setFocusedField(null)}
+                  placeholder="Brief description of your company..."
+                  placeholderTextColor="#9CA3AF"
+                  multiline
+                  numberOfLines={3}
+                  editable={!loading}
+                  style={[
+                    styles.input,
+                    styles.textArea,
+                    focusedField === 'companyDescription' && styles.inputFocused
+                  ]}
+                />
+              </View>
+
+              <TouchableOpacity
+                style={styles.socialToggle}
+                onPress={() => setShowSocialLinks(!showSocialLinks)}
+                disabled={loading}
+              >
+                <Text style={styles.socialToggleText}>
+                  {showSocialLinks ? '🔽' : '▶️'} Social Links (Optional)
+                </Text>
+              </TouchableOpacity>
+
+              {showSocialLinks && (
+                <View style={styles.socialLinksContainer}>
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.label}>🌐 Website</Text>
+                    <TextInput
+                      value={socialLinks.website}
+                      onChangeText={(text) => setSocialLinks(prev => ({ ...prev, website: text }))}
+                      onFocus={() => setFocusedField('website')}
+                      onBlur={() => setFocusedField(null)}
+                      placeholder="https://yourcompany.com"
+                      placeholderTextColor="#9CA3AF"
+                      autoCapitalize="none"
+                      keyboardType="url"
+                      editable={!loading}
+                      style={[
+                        styles.input,
+                        focusedField === 'website' && styles.inputFocused
+                      ]}
+                    />
+                  </View>
+
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.label}>💼 LinkedIn</Text>
+                    <TextInput
+                      value={socialLinks.linkedin}
+                      onChangeText={(text) => setSocialLinks(prev => ({ ...prev, linkedin: text }))}
+                      onFocus={() => setFocusedField('linkedin')}
+                      onBlur={() => setFocusedField(null)}
+                      placeholder="https://linkedin.com/company/yourcompany"
+                      placeholderTextColor="#9CA3AF"
+                      autoCapitalize="none"
+                      keyboardType="url"
+                      editable={!loading}
+                      style={[
+                        styles.input,
+                        focusedField === 'linkedin' && styles.inputFocused
+                      ]}
+                    />
+                  </View>
+
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.label}>🐦 Twitter/X</Text>
+                    <TextInput
+                      value={socialLinks.twitter}
+                      onChangeText={(text) => setSocialLinks(prev => ({ ...prev, twitter: text }))}
+                      onFocus={() => setFocusedField('twitter')}
+                      onBlur={() => setFocusedField(null)}
+                      placeholder="https://twitter.com/yourcompany"
+                      placeholderTextColor="#9CA3AF"
+                      autoCapitalize="none"
+                      keyboardType="url"
+                      editable={!loading}
+                      style={[
+                        styles.input,
+                        focusedField === 'twitter' && styles.inputFocused
+                      ]}
+                    />
+                  </View>
+
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.label}>📸 Instagram</Text>
+                    <TextInput
+                      value={socialLinks.instagram}
+                      onChangeText={(text) => setSocialLinks(prev => ({ ...prev, instagram: text }))}
+                      onFocus={() => setFocusedField('instagram')}
+                      onBlur={() => setFocusedField(null)}
+                      placeholder="https://instagram.com/yourcompany"
+                      placeholderTextColor="#9CA3AF"
+                      autoCapitalize="none"
+                      keyboardType="url"
+                      editable={!loading}
+                      style={[
+                        styles.input,
+                        focusedField === 'instagram' && styles.inputFocused
+                      ]}
+                    />
+                  </View>
+                </View>
+              )}
+            </>
+          )}
+
           <TouchableOpacity
-            style={styles.registerButton}
+            style={[styles.registerButton, loading && styles.registerButtonDisabled]}
             onPress={handleRegister}
+            disabled={loading}
             activeOpacity={0.8}
           >
-            <Text style={styles.registerButtonText}>Register</Text>
+            {loading ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={styles.registerButtonText}>Register</Text>
+            )}
           </TouchableOpacity>
         </View>
 
         <View style={styles.loginContainer}>
           <Text style={styles.loginText}>Already have an account? </Text>
-          <TouchableOpacity onPress={() => router.push('/login')}>
+          <TouchableOpacity onPress={() => router.push('/login')} disabled={loading}>
             <Text style={styles.loginLink}>Login</Text>
           </TouchableOpacity>
         </View>
@@ -242,6 +423,9 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
   },
+  registerButtonDisabled: {
+    opacity: 0.6,
+  },
   registerButtonText: {
     color: '#fff',
     fontSize: 16,
@@ -260,5 +444,24 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#1E3A8A',
+  },
+  textArea: {
+    height: 80,
+    textAlignVertical: 'top',
+  },
+  socialToggle: {
+    paddingVertical: 12,
+    marginBottom: 16,
+  },
+  socialToggleText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1E3A8A',
+  },
+  socialLinksContainer: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
   },
 });
